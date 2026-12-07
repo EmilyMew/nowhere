@@ -1,0 +1,6 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "nowhere",
+  "version": "1.0.0",
+  "description": "乌有乡。让 AI 在地球上走一走，旅程保存在这台电脑上。"
+}

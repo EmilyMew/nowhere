@@ -9,12 +9,15 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import logging
+import os
 import pathlib
 import sys
 
 _ROOT = pathlib.Path(__file__).resolve().parent.parent
 _SCRIPT = _ROOT / "tools" / "maptoposter" / "create_map_poster.py"
-OUT_DIR = pathlib.Path(__file__).resolve().parent / "static" / "postcards"
+OUT_DIR = pathlib.Path(
+    os.environ.get("NOWHERE_POSTER_DIR", pathlib.Path(__file__).resolve().parent / "static" / "postcards")
+)
 
 _available: bool | None = None
 

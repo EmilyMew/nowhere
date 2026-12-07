@@ -2,7 +2,7 @@
 name = "nowhere-mcp"
 version = "1.0.0"
 requires-python = ">=3.11"
-dependencies = ["fastmcp>=2", "httpx", "numpy", "scipy", "skyfield", "timezonefinder", "uvicorn", "opencc-python-reimplemented", "ephem", "tzdata"]
+dependencies = ["fastmcp>=2.14.7,<3", "httpx", "numpy", "scipy", "skyfield", "timezonefinder", "uvicorn", "opencc-python-reimplemented", "ephem", "tzdata"]
 
 [project.optional-dependencies]
 dev = ["pytest", "pytest-asyncio", "respx"]
@@ -10,12 +10,13 @@ dev = ["pytest", "pytest-asyncio", "respx"]
 [project.scripts]
 nowhere = "nowhere.server:main"
 nowhere-mcp = "nowhere.server:main"
+nowhere-http = "nowhere.remote_server:main"
 
 [tool.setuptools.packages.find]
 include = ["nowhere*"]
 
 [tool.setuptools.package-data]
-nowhere = ["data/*", "data/offline/*", "static/*"]
+nowhere = ["content.db", "data/*", "data/offline/*", "static/*"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
