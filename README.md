@@ -24,6 +24,16 @@
 
 ## 怎么玩
 
+### ChatGPT Desktop 本地试玩
+
+1. 用 Git 克隆本仓库并进入仓库根目录，运行 `uv tool install .`。首次安装需要联网下载依赖。运行 `nowhere --help` 确认桌面应用所在用户能找到命令。
+2. 在 ChatGPT Desktop 的本地 Work 或 Codex 工作区打开这个仓库，刷新或重启应用。在 Plugins 中选择仓库来源 `nowhere-local`，安装并启用 `nowhere`。如未显示且已安装 Codex CLI，可在仓库根目录运行 `codex plugin marketplace add .` 后刷新。
+3. 在本地对话中输入「@nowhere 开门，然后告诉我在哪里」。下次想回到同一趟旅程，可以说「继续上次的旅程」。
+
+桌面插件通过 stdio 启动原有的 `nowhere` 命令，只需本机进程。默认存档仍在 `~/.nowhere`，同一份本地存档请同时只开一个游戏进程。若 Desktop 提示找不到命令，用 `uv tool dir --bin` 找到安装目录，把[本地 MCP 配置](plugins/nowhere/mcp.json)中的 `command` 改成该目录下 `nowhere`（Windows 为 `nowhere.exe`）的绝对路径，再重新安装插件。Desktop 使用缓存的插件副本。
+
+要从其他设备通过公网连接，请看[远程部署指南](docs/remote-mcp.md)，其中包含 Docker、uvx、OAuth 和存档迁移。
+
 ### 方式一：MCP 客户端
 
 这是体验最好的方式。AI 直接调用工具，你和 AI 一起"走"。

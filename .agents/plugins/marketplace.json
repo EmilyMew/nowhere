@@ -1,0 +1,16 @@
+{
+  "name": "nowhere-local",
+  "plugins": [
+    {
+      "name": "nowhere",
+      "source": {
+        "source": "local",
+        "path": "./plugins/nowhere"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      }
+    }
+  ]
+}

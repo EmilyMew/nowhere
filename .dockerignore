@@ -1,0 +1,16 @@
+*
+!pyproject.toml
+!README.md
+!LICENSE
+!nowhere/
+!nowhere/*.py
+!nowhere/content.db
+!nowhere/data/
+!nowhere/data/**
+!nowhere/static/
+!nowhere/static/*
+nowhere/data/packs/
+nowhere/data/places.db*
+nowhere/data/tiles/
+nowhere/static/postcards/
+**/__pycache__/
