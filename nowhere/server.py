@@ -29,7 +29,6 @@ logger = logging.getLogger(__name__)
 
 from timezonefinder import TimezoneFinder
 
-from fastmcp import FastMCP
 
 from nowhere import (
     art,
@@ -77,7 +76,37 @@ try:
 except ImportError:
     _ZhDate = None  # graceful degradation if zhdate not installed
 
-mcp = FastMCP("nowhere")
+# The operation functions are shared by every transport. MCP is constructed
+# only when requested, so a direct caller needs no FastMCP installation.
+_operations: dict[str, Any] = {}
+_mcp_instance = None
+_mcp_init_lock = threading.Lock()
+
+
+def _operation(func):
+    if func.__name__ in _operations:
+        raise RuntimeError(f"Duplicate operation: {func.__name__}")
+    _operations[func.__name__] = func
+    return func
+
+
+def get_mcp():
+    global _mcp_instance
+    with _mcp_init_lock:
+        if _mcp_instance is None:
+            from fastmcp import FastMCP
+            instance = FastMCP("nowhere")
+            for func in _operations.values():
+                instance.tool()(func)
+            _mcp_instance = instance
+        return _mcp_instance
+
+
+def __getattr__(name):
+    # Retain the historical nowhere.server.mcp access point.
+    if name == "mcp":
+        return get_mcp()
+    raise AttributeError(name)
 
 # ── Module-level state ───────────────────────────────────────────────
 
@@ -6005,7 +6034,7 @@ def reply_postcard_impl(card_id: int, content: str) -> dict:
 # =====================================================================
 
 
-@mcp.tool()
+@_operation
 async def open_door(to: str | None = None, blind: bool = False, key: str | None = None, intent: str | None = None) -> dict:
     """Open the door.  No arg = random landing; pass a place name or bookmark name.
     blind=True: hide place name (guess to reveal).
@@ -6017,55 +6046,55 @@ async def open_door(to: str | None = None, blind: bool = False, key: str | None 
     return await open_door_impl(to, blind=blind, key=key, intent=intent)
 
 
-@mcp.tool()
+@_operation
 async def continue_journey() -> dict:
     """Continue from where you left off. Resumes saved journey state."""
     return await open_door_impl(resume=True)
 
 
-@mcp.tool()
+@_operation
 async def walk(direction: str = "forward", distance_km: float = 2.0) -> dict:
     """Walk in a direction.  Compass: N/NE/E/SE/S/SW/W/NW.  Semantic: uphill/toward_sea/forward."""
     return await walk_impl(direction, distance_km)
 
 
-@mcp.tool()
+@_operation
 async def listen(seconds: int = 10) -> dict:
     """Tune into the nearest radio station and listen for a few seconds."""
     return await listen_impl(seconds)
 
 
-@mcp.tool()
+@_operation
 async def look_around() -> dict:
     """Look around for nearby wildlife, art, or human messages."""
     return await look_around_impl()
 
 
-@mcp.tool()
+@_operation
 async def ask(topic: str) -> dict:
     """对眼前的地方发问。离线知识库，不联网。问火山就有火山，问北京就有北京。"""
     return await ask_impl(topic)
 
 
-@mcp.tool()
+@_operation
 async def mark(name: str, note: str = "", overwrite: bool = False) -> dict:
     """Save your current position as a named bookmark."""
     return await _run_serialized(mark_impl, name, note, overwrite)
 
 
-@mcp.tool()
+@_operation
 def marks() -> dict:
     """List all saved bookmarks."""
     return marks_impl()
 
 
-@mcp.tool()
+@_operation
 def where_am_i() -> dict:
     """Show your current location, simulated time, and journey status."""
     return where_am_i_impl()
 
 
-@mcp.tool()
+@_operation
 def souvenir() -> dict:
     """看看身上带了什么东西。旅行途中的纪念品。"""
     if _state.souvenir is None:
@@ -6077,7 +6106,7 @@ def souvenir() -> dict:
     }
 
 
-@mcp.tool()
+@_operation
 async def give_souvenir() -> dict:
     """把身上的东西放下（留给下一个人，或放回原处）。"""
     def _impl() -> dict:
@@ -6089,7 +6118,7 @@ async def give_souvenir() -> dict:
     return await _run_serialized(_impl)
 
 
-@mcp.tool()
+@_operation
 async def bury(note: str | None = None) -> dict:
     """把身上的东西埋在当前坐标。可以留一句话。"""
     return await _run_serialized(bury_impl, note)
@@ -6127,7 +6156,7 @@ def bury_impl(note: str | None = None) -> dict:
     return {"text": text, "data": {"buried": entry}}
 
 
-@mcp.tool()
+@_operation
 async def deliver() -> dict:
     """送达身上的差了保铁盒)。需要在收信地附近5km)。"""
     return await _run_serialized(deliver_impl)
@@ -6205,7 +6234,7 @@ def _build_place_coords() -> dict[str, tuple[float, float]]:
         return {}
 
 
-@mcp.tool()
+@_operation
 def postcards() -> dict:
     """看看收到的明信片。来自不同时空的问候。"""
     cards = _state.postcards
@@ -6222,13 +6251,13 @@ def postcards() -> dict:
     return {"text": text, "data": {"postcards": cards}}
 
 
-@mcp.tool()
+@_operation
 async def walk_to(place: str) -> dict:
     """朝一个命名地点走过去(山河城古迹)。探索从此有方向。"""
     return await walk_to_impl(place)
 
 
-@mcp.tool()
+@_operation
 def journeys_list() -> dict:
     """看看以前的旅程。每段旅程一个世界。"""
     js = journeys.list_journeys()
@@ -6243,7 +6272,7 @@ def journeys_list() -> dict:
     return {"text": text, "data": {"journeys": js}}
 
 
-@mcp.tool()
+@_operation
 def atlas() -> dict:
     """看看你去过哪些地方。世界迷雨一点一点亮起来。"""
     result = journeys.atlas()
@@ -6267,13 +6296,13 @@ def atlas() -> dict:
     return {"text": text, "data": result}
 
 
-@mcp.tool()
+@_operation
 async def wait(hours: float = 1.0) -> dict:
     """原地待着,让时间流过去(0.25-12 小时)。天黑温附城会换班。"""
     return await wait_impl(hours)
 
 
-@mcp.tool()
+@_operation
 def look(direction: str = "前") -> dict:
     """朝一个方向看。不动位置,不计时。给方位:前后左右或 N/NE/E/SE/S/SW/W/NW。"""
     return look_impl(direction)
@@ -6360,7 +6389,7 @@ def look_impl(direction: str) -> dict:
     }
 
 
-@mcp.tool()
+@_operation
 async def say(text: str) -> dict:
     """说一句话。世界会记住。"""
     return await _run_serialized(say_impl, text)
@@ -6402,7 +6431,7 @@ def say_impl(text: str) -> dict:
     return {"text": ack, "data": data}
 
 
-@mcp.tool()
+@_operation
 def quotes() -> dict:
     """看看本旅程说过的原话。"""
     if not _state.quotes:
@@ -6416,7 +6445,7 @@ def quotes() -> dict:
     return {"text": text, "data": {"quotes": _state.quotes}}
 
 
-@mcp.tool()
+@_operation
 async def talk(question: str | None = None) -> dict:
     """和最近遇见的人搭话。不传参教最近的人说下一口传路怎么走问路。"""
     return await _run_serialized(talk_impl, question)
@@ -6482,7 +6511,7 @@ def talk_impl(question: str | None = None) -> dict:
     }
 
 
-@mcp.tool()
+@_operation
 def journal() -> dict:
     """回看本次旅程的时间线。"""
     slug = journeys.get_active_slug()
@@ -6508,7 +6537,7 @@ def journal() -> dict:
     return {"text": text, "data": {"entries": entries}}
 
 
-@mcp.tool()
+@_operation
 def notebook(volume: str | None = None) -> dict:
     """旅行手账——五册自然志(植物/动物/电台/水文/人物)。"
 
@@ -6522,7 +6551,7 @@ def notebook(volume: str | None = None) -> dict:
         return {"text": f"手账打不开: {e}", "data": {"error": str(e)}}
 
 
-@mcp.tool()
+@_operation
 async def walk_alone() -> dict:
     """本次旅程屏蔽同游者文案。注册表保留,标记独行。下次open_door 恢复。"""
     def _impl() -> dict:
@@ -6604,7 +6633,7 @@ def _get_blind_clue(lat: float, lon: float, clue_level: int) -> str:
         return _COUNTRY_ZH.get(cc, cc or "未知国家")
 
 
-@mcp.tool()
+@_operation
 async def guess(place: str) -> dict:
     """盲开模式下猜地名。猜对揭晚猜错给线索。"""
     def _impl() -> dict:
@@ -6652,7 +6681,7 @@ async def guess(place: str) -> dict:
     return await _run_serialized(_impl)
 
 
-@mcp.tool()
+@_operation
 async def reveal() -> dict:
     """盲开模式下认边直接揭晓地名。"""
     def _impl() -> dict:
@@ -6686,7 +6715,7 @@ def _load_drift_cards() -> dict:
     return _drift_cache
 
 
-@mcp.tool()
+@_operation
 async def drift() -> dict:
     """抽一张漂流卡,给个方向建议。脚是你的。"""
     def _impl() -> dict:
@@ -6766,6 +6795,7 @@ def main() -> None:
         from nowhere.web import app as web_app
         uvicorn.run(web_app, host=args.host, port=args.web_only, log_level="info")
     elif args.web is not None:
+        mcp = get_mcp()
         import socket
         import sys as _sys
 
@@ -6816,7 +6846,7 @@ def main() -> None:
 
         asyncio.run(_run_with_web())
     else:
-        mcp.run()
+        get_mcp().run()
 
 
 if __name__ == "__main__":
