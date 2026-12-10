@@ -41,6 +41,7 @@ def capture(server, home: Path) -> dict:
         "globals": {n: getattr(server, n) for n in GLOBALS},
         "full_lists": {n: getattr(server._state, n) for n in FULL_LISTS},
         "force_new_slug": server._state.force_new_slug,
+        "cotraveler_alone": getattr(server._state, "cotraveler_alone", False),
     }
 
 
@@ -60,6 +61,7 @@ def restore_engine(server, home: Path, continuity: dict):
     for name in FULL_LISTS:
         setattr(server._state, name, continuity["full_lists"][name])
     server._state.force_new_slug = continuity["force_new_slug"]
+    server._state.cotraveler_alone = continuity.get("cotraveler_alone", False)
 
 
 async def invoke(server, request: dict) -> dict:

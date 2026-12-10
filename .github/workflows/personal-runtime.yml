@@ -1,0 +1,52 @@
+name: Personal Runtime POC
+on:
+  push:
+    branches: ["feature/personal-runtime"]
+  pull_request:
+    paths:
+      - "nowhere/**"
+      - "tests/**"
+      - "tools/build_personal_bundle.py"
+      - ".github/workflows/personal-runtime.yml"
+      - "pyproject.toml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  personal:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Build immutable distribution
+        run: python tools/build_personal_bundle.py --output "${RUNNER_TEMP}/dist"
+      - name: Offline installation into isolated environment
+        run: |
+          python -m venv "${RUNNER_TEMP}/personal-venv"
+          python -m zipfile -e "${RUNNER_TEMP}/dist/nowhere-wheelhouse.zip" "${RUNNER_TEMP}/wheelhouse"
+          python -m zipfile -e "${RUNNER_TEMP}/dist/nowhere-engine.zip" "${RUNNER_TEMP}/engine"
+          "${RUNNER_TEMP}/personal-venv/bin/python" -m pip --isolated install --no-index --only-binary=:all: --find-links "${RUNNER_TEMP}/wheelhouse" -r "${RUNNER_TEMP}/dist/requirements-core.txt"
+          "${RUNNER_TEMP}/personal-venv/bin/python" -m pip check
+      - name: Run packaged engine in separate processes
+        run: |
+          cd "${RUNNER_TEMP}/engine"
+          "${RUNNER_TEMP}/personal-venv/bin/python" -m unittest discover -s "${GITHUB_WORKSPACE}/tests" -p 'test_personal*.py' -v
+      - name: Upload tested distribution
+        uses: actions/upload-artifact@v4
+        with:
+          name: nowhere-personal-cp313-linux-x86_64
+          path: ${{ runner.temp }}/dist/
+          if-no-files-found: error
+  existing-mcp:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: python -m pip install -e '.[dev]'
+      - run: python -m unittest discover -s tests -p test_remote_mcp.py -v
